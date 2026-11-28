@@ -406,8 +406,7 @@ async function initDashboard() {
 // Transactions - Connected to MongoDB through Express Backend
 // ---------------------------------------------------------------------
 
-const API_URL = "http://localhost:5000";
-
+const API_URL = "https://expensetracker-backend-42of.onrender.com";
 // Initialize Transactions page
 function initTransactions() {
   renderTransactions();
