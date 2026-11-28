@@ -18,7 +18,7 @@ app.get("/", (req, res) => {
 // Forward anomaly detection requests to the ML API
 app.post("/detect-anomaly", async (req, res) => {
     try {
-        const response = await fetch("http://127.0.0.1:8000/detect-anomaly", {
+        const response = await fetch("https://expensetracker-ml.onrender.com/detect-anomaly", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -97,7 +97,7 @@ console.log("Latest 3 months spending:", monthlyTotals);
         });
 
         // Send monthly totals to ML API
-        const response = await fetch("http://127.0.0.1:8000/predict-spend", {
+        const response = await fetch("https://expensetracker-ml.onrender.com/predict-spend", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
