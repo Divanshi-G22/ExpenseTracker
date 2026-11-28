@@ -1,21 +1,22 @@
+require("dotenv").config();
 
 const { MongoClient } = require("mongodb");
 
-// MongoDB connection URL
-const uri = "mongodb://127.0.0.1:27017";
+const uri = process.env.MONGODB_URI;
 
-// Create MongoDB client
+if (!uri) {
+    throw new Error("MONGODB_URI is missing from .env file");
+}
+
 const client = new MongoClient(uri);
 
-// Database variable
 let db;
 
-// Connect to MongoDB
 async function connectDB() {
     try {
         await client.connect();
 
-        db = client.db("Spendsight");
+        db = client.db("ExpenseTracker");
 
         console.log("Connected to MongoDB successfully!");
 
@@ -27,7 +28,6 @@ async function connectDB() {
     }
 }
 
-// Access the database
 function getDB() {
     if (!db) {
         throw new Error("Database is not connected yet!");
@@ -36,5 +36,4 @@ function getDB() {
     return db;
 }
 
-// Export functions
 module.exports = { connectDB, getDB };

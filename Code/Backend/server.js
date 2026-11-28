@@ -622,8 +622,7 @@ app.put("/profile", async (req, res) => {
 
 
 
-const PORT = 5000;
-
+const PORT = process.env.PORT || 5000;
 // Start the backend after connecting to MongoDB
 async function startServer() {
     try {
