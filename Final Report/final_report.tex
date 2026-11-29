@@ -1,0 +1,339 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[margin=18mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,graphicx,booktabs,tabularx,array,longtable,pdflscape,fancyhdr,titlesec,caption,hyperref}
+\usepackage[table]{xcolor}
+\definecolor{maroon}{HTML}{633B3B}
+\definecolor{navy}{HTML}{29384D}
+\definecolor{stripe}{HTML}{E9EDF2}
+\hypersetup{hidelinks}
+\pagestyle{fancy}\fancyhf{}\fancyhead[R]{\small SmartExpense -- Final Project Report}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}
+\setlength{\headheight}{15pt}
+\titleformat{\chapter}[hang]{\color{maroon}\bfseries\LARGE}{Chapter \thechapter:}{0.5em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{12pt}
+\titleformat{\section}{\color{maroon}\bfseries\Large}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\color{maroon}\bfseries\large}{\thesubsection}{0.5em}{}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\captionsetup{font={small,it},labelfont=bf}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\begin{document}
+\begin{titlepage}\centering
+{\large Software Engineering Project\\ Academic Year 2026--2027\par}\vspace{1cm}
+\includegraphics[width=35mm]{images/figure_01.jpeg}\par\vspace{8mm}
+{\LARGE\bfseries Final Project Report\par}\vspace{5mm}
+{\large THAPAR INSTITUTE OF ENGINEERING AND TECHNOLOGY\par}\vspace{8mm}
+{\Huge\bfseries\color{maroon} SmartExpense: Smart Expense Tracker \& Event-Based Savings Planner\par}\vfill
+{\large\bfseries Submitted by:}\par
+[1024030441] Divanshi Garg\\{}[1024030438] Navya Arora\\ B.E. Third Year, Computer Science \& Engineering\par\vspace{1cm}
+{\large\bfseries Submitted to:}\par Dr. Jeelani Asif\par\vspace{8mm}
+Department of Computer Science and Engineering
+\end{titlepage}
+\setcounter{page}{2}\tableofcontents\clearpage
+\chapter{Introduction}
+\section{Background and Context}
+Everyday expenses are distributed across cash, UPI and card payments. Planning for dated occasions adds a second
+challenge: users must track savings goals and tasks while managing their regular monthly budget.
+SmartExpense brings these activities together in a browser-based dashboard.
+\subsection{Problem Statement}
+Generic expense ledgers do not necessarily connect monthly expenditure with event-specific savings and
+checklists. The project addresses this gap through a unified transaction ledger, category breakdown, savings
+progress and event-linked notes, supported by cloud persistence and spending analytics.
+\section{Project Objectives}
+Provide a monthly spending overview and remaining budget; support manual and statement-based transaction
+entry; manage dated savings events and linked checklists; persist financial records in MongoDB Atlas; detect
+unusual category amounts and estimate next-month spending; and provide account-based access to personal
+records.
+\section{Scope}
+The final implementation extends the original frontend prototype to a deployed full-stack application. It is intended
+for demonstration with dummy data, not as a production banking service.
+
+\chapter{Methodology and Design}
+\section{System Architecture}
+The presentation layer consists of HTML, CSS and vanilla JavaScript. The Express REST API handles
+authentication and persistence in MongoDB Atlas. A separate FastAPI service provides anomaly detection and
+spending prediction. The browser sends authenticated requests using a Bearer JWT.
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}
+\begin{tabularx}{\linewidth}{p{.28\linewidth}Y}\rowcolor{navy}
+\color{white}\bfseries Layer & \color{white}\bfseries Technology and responsibility \\ 
+Presentation & HTML5, CSS3, JavaScript; Vercel and GitHub Pages \\
+Application & Node.js, Express, bcryptjs, jsonwebtoken; Render \\
+Persistence & MongoDB Atlas: users, transactions, events, notes, profiles \\
+Analytics & Python, FastAPI, pandas, joblib; Render \\
+Version control & Git and GitHub Actions \\
+\end{tabularx}\caption{Technical stack}\end{table}
+\section{Authentication and Data Model}
+Registration normalizes email and hashes passwords using bcrypt. Login verifies the password and issues a one-
+day HS256 JWT. Protected routes derive the user ID from the token. Transactions, events and notes are filtered by
+userId; profiles use the user ID as their document identifier. Logout clears the browser session.
+Existing unowned records are not automatically assigned to a new account.
+
+\section{Implementation Details}
+\subsection{Core and secondary screens}
+Dashboard: monthly spending, budget remaining, category totals, recent transactions, upcoming events and
+prediction. Transactions: manual entry, statement import, editing and deletion. Events: target date, budget and
+saved amount. Notes: event-linked checklist items. Profile: name, email and monthly budget. Registration and
+login replace the prototype's direct redirect.
+\subsection{Analytics}
+Anomaly detection uses precomputed category mean and standard deviation. The Z-score is (amount - mean) /
+standard deviation; absolute values greater than 2 are flagged. Unknown categories and zero or missing standard
+deviation return explanatory results.
+Forecasting uses the current month and two preceding months of transaction totals. The FastAPI endpoint requires
+exactly three totals and returns their arithmetic mean rounded to two decimal places. Although a gradient boosting
+model file is loaded, the deployed forecast handler uses the moving average, not that model.
+\subsection{Deployment}
+Frontend: \url{https://expensetracker-seven-drab.vercel.app/}\par
+Backend: \url{https://expensetracker-backend-42of.onrender.com/}\par
+ML API: \url{https://expensetracker-ml.onrender.com/docs}\par
+GitHub Pages: \url{https://divanshi-g22.github.io/ExpenseTracker/}\par
+
+\chapter{Results and Evaluation}
+\section{Testing Methodology}
+Evidence includes the supplied test report, user-reported normal workflows, deployment screenshots described in
+the report, and source inspection. Historical results are distinguished from new regression tests. The current
+repository snapshot was reviewed; live authentication and two-account isolation were not independently executed
+for this report.
+\section{Feature Completion Status}
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}
+\begin{tabularx}{\linewidth}{p{.28\linewidth}Y}\rowcolor{navy}
+\color{white}\bfseries Capability & \color{white}\bfseries Status / evidence \\ 
+Dashboard, transactions, events, notes, profile & Normal workflow reported working; regression pending \\
+MongoDB persistence & Dummy expense reported visible in Atlas \\
+Anomaly detection & Reported HTTP 200, Food 50000, Z-score 356.8 \\
+Forecast & Reported HTTP 200; [5000,7000,9000] gives 7000 \\
+Registration, JWT, logout, isolation & Implemented in repository; live regression pending \\
+Deployment & Earlier Vercel and GitHub Pages success reported \\
+\end{tabularx}\caption{Implementation and verification status}\end{table}
+\section{Analysis}
+The transition from browser storage to REST APIs enables persistent account-based data. The analytics endpoints
+provide interpretable outputs. No measured latency, load capacity or predictive accuracy is established by the
+supplied evidence. The final test section records outstanding checks and known validation gaps.
+
+\chapter{Project Design, Planning and Testing Documentation}
+\section{System diagrams}
+Original repository design artifacts are reproduced below. The eight groups include the ER model (a data-model diagram, not strictly UML). Sequence and swimlane groups have multiple views. These are historical design documents; planned admin, email, scheduler and advanced prediction elements are not evidence of implementation.
+\clearpage
+\subsection*{4.1.1 Use case diagram}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/figure_07.jpeg}
+\caption{Use case diagram. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\clearpage
+\begin{landscape}
+\subsection*{4.1.2 Class diagram}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_08.jpeg}
+\caption{Class diagram. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\subsection*{4.1.3 Activity diagram}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/figure_09.jpeg}
+\caption{Activity diagram. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\clearpage
+\begin{landscape}
+\subsection*{4.1.4 Sequence diagram: login and dashboard}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_11.jpeg}
+\caption{Sequence diagram: login and dashboard. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.1.4 Sequence diagram: add, update and logout}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_12.jpeg}
+\caption{Sequence diagram: add, update and logout. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.1.5 Collaboration diagram}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_13.jpeg}
+\caption{Collaboration diagram. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.1.6 Deployment diagram}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_14.jpeg}
+\caption{Deployment diagram. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.1.7 Swimlane: login, dashboard, notes and profile}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_15.jpeg}
+\caption{Swimlane: login, dashboard, notes and profile. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.1.7 Swimlane: transactions}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_16.jpeg}
+\caption{Swimlane: transactions. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.1.7 Swimlane: events and spending prediction}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_17.jpeg}
+\caption{Swimlane: events and spending prediction. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.1.8 Entity relationship diagram}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_18.jpeg}
+\caption{Entity relationship diagram. Source: repository docs/diagrams.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage\section{Supplementary data flow diagrams}
+\clearpage
+\begin{landscape}
+\subsection*{4.2 DFD Level 0: context}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_19.jpeg}
+\caption{DFD Level 0: context. Original repository design; planned flows may differ from implementation.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.2 DFD Level 1: detailed processes}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_20.png}
+\caption{DFD Level 1: detailed processes. Original repository design; planned flows may differ from implementation.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\subsection*{4.2 DFD Level 2: transactions}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/figure_21.jpeg}
+\caption{DFD Level 2: transactions. Original repository design; planned flows may differ from implementation.}
+\end{figure}\clearpage
+\clearpage
+\subsection*{4.2 DFD Level 2: ML prediction}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/figure_22.jpeg}
+\caption{DFD Level 2: ML prediction. Original repository design; planned flows may differ from implementation.}
+\end{figure}\clearpage
+\clearpage\section{Gantt chart}
+\clearpage
+\begin{landscape}
+\subsection*{4.3 Gantt Chart --- Phases 1--7}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_24.jpeg}
+\caption{Schedule reproduced from repository workbook. Dates, assignments and progress retained; weekly timeline redrawn. Template source: Vertex42.}
+\end{figure}\clearpage
+\end{landscape}
+\clearpage
+\begin{landscape}
+\subsection*{4.3 Gantt Chart --- Phases 8--13}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio]{images/figure_25.jpeg}
+\caption{Schedule reproduced from repository workbook. Dates, assignments and progress retained; weekly timeline redrawn. Template source: Vertex42.}
+\end{figure}\clearpage
+\end{landscape}
+\begin{landscape}\section{Test cases}
+Use dummy data. For protected workflows, precondition: deployed backend and authenticated test account. API tests use the specified endpoint. Historical and reported passes refer to the earlier report, not a new execution.
+\subsection*{Test Cases --- 1--6}
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}\begin{tabularx}{\linewidth}{p{9mm}p{28mm}YY Yp{23mm}}\rowcolor{navy}
+\color{white}\bfseries ID & \color{white}\bfseries Scenario / type & \color{white}\bfseries Test steps / data & \color{white}\bfseries Expected result & \color{white}\bfseries Actual / evidence & \color{white}\bfseries Status \\ 
+D01 & Dashboard navigation & Login; open each sidebar page & Each page loads & Normal workflow reported & Reported pass \\
+D02 & Monthly spending & Add current-month dummy expense; compare total & Total increases by amount & Normal workflow reported & Reported pass \\
+D03 & Remaining budget & Budget 45000; spending 42300 & 2700 & Screenshot result 2700 (28 Nov) & Historical pass \\
+D04 & Refresh after edit & Edit expense; reopen dashboard & Totals reflect edit & Normal workflow reported & Reported pass \\
+T01 & Add transaction & Add Food expense 450; reload & Record appears & Normal workflow reported & Reported pass \\
+T02 & Persistence & Save dummy expense; inspect Atlas & Document exists & Atlas presence reported & Historical pass \\
+\end{tabularx}\caption{Test cases. Code reviewed = static evidence; Not run = pending execution; Code gap = source-level defect.}\end{table}\clearpage
+\subsection*{Test Cases --- 7--12}
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}\begin{tabularx}{\linewidth}{p{9mm}p{28mm}YY Yp{23mm}}\rowcolor{navy}
+\color{white}\bfseries ID & \color{white}\bfseries Scenario / type & \color{white}\bfseries Test steps / data & \color{white}\bfseries Expected result & \color{white}\bfseries Actual / evidence & \color{white}\bfseries Status \\ 
+T03 & Edit transaction & Change 450 to 600; save & Updated amount shown & Normal workflow reported & Reported pass \\
+T04 & Delete transaction & Delete dummy expense; reload & Record absent & Normal workflow reported & Reported pass \\
+T05 & Invalid amount & POST /transactions with 0 and -150 & HTTP 400 for invalid amount & Create handler lacks positive amount check & Code gap \\
+I01 & Statement import & Upload valid dummy PhonePe statement & Parsed transactions saved & Normal workflow reported & Reported pass \\
+I02 & Invalid import & Upload malformed statement & No invalid records saved & Not executed & Not run \\
+A01 & Anomaly UI & Enter unusual Food amount; inspect alert & Potential anomaly displayed & Normal workflow reported & Reported pass \\
+\end{tabularx}\caption{Test cases. Code reviewed = static evidence; Not run = pending execution; Code gap = source-level defect.}\end{table}\clearpage
+\subsection*{Test Cases --- 13--18}
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}\begin{tabularx}{\linewidth}{p{9mm}p{28mm}YY Yp{23mm}}\rowcolor{navy}
+\color{white}\bfseries ID & \color{white}\bfseries Scenario / type & \color{white}\bfseries Test steps / data & \color{white}\bfseries Expected result & \color{white}\bfseries Actual / evidence & \color{white}\bfseries Status \\ 
+A02 & Unknown category & POST unknown category; inspect result & Unknown category; no Z-score & Guard present in main.py & Code reviewed \\
+A03 & Deployed anomaly & POST Food, 50000 via Swagger & HTTP 200; Potential Anomaly & Z-score 356.8 reported & Historical pass \\
+A04 & Threshold / zero SD & Inspect abs(z)\textgreater{}2 and zero SD guard & 2 normal; \textgreater{}2 flagged; zero safe & Conditions present & Code reviewed \\
+P01 & Forecast API & POST [5000,7000,9000] to /predict-spend & 7000 INR & HTTP 200; 7000 reported & Historical pass \\
+P02 & Invalid history & POST two monthly totals & HTTP 400 & Length guard present & Code reviewed \\
+P03 & Rounding & Inspect mean and rounding & Two decimal places & round(...,2) present & Code reviewed \\
+\end{tabularx}\caption{Test cases. Code reviewed = static evidence; Not run = pending execution; Code gap = source-level defect.}\end{table}\clearpage
+\subsection*{Test Cases --- 19--24}
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}\begin{tabularx}{\linewidth}{p{9mm}p{28mm}YY Yp{23mm}}\rowcolor{navy}
+\color{white}\bfseries ID & \color{white}\bfseries Scenario / type & \color{white}\bfseries Test steps / data & \color{white}\bfseries Expected result & \color{white}\bfseries Actual / evidence & \color{white}\bfseries Status \\ 
+E01 & Create event & Add Rent Due, budget 3000, saved 2500 & Event saved; progress shown & Normal workflow reported & Reported pass \\
+E02 & Edit event & Change saved amount; reload & Updated progress & Normal workflow reported collectively & Reported pass \\
+E03 & Delete event & Delete dummy event; reload & Event absent & Normal workflow reported collectively & Reported pass \\
+N01 & Create note & Add checklist linked to event & Note saved & Normal workflow reported & Reported pass \\
+N02 & Edit note & Edit title/items; reload & Changes retained & Normal workflow reported collectively & Reported pass \\
+N03 & Delete note & Delete dummy note; reload & Note absent & Normal workflow reported collectively & Reported pass \\
+\end{tabularx}\caption{Test cases. Code reviewed = static evidence; Not run = pending execution; Code gap = source-level defect.}\end{table}\clearpage
+\subsection*{Test Cases --- 25--30}
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}\begin{tabularx}{\linewidth}{p{9mm}p{28mm}YY Yp{23mm}}\rowcolor{navy}
+\color{white}\bfseries ID & \color{white}\bfseries Scenario / type & \color{white}\bfseries Test steps / data & \color{white}\bfseries Expected result & \color{white}\bfseries Actual / evidence & \color{white}\bfseries Status \\ 
+R01 & Profile & Update name and email; reload & Saved details displayed & Normal workflow reported & Reported pass \\
+R02 & Budget & Set budget 10000; reload & Budget retained & Normal workflow reported & Reported pass \\
+B01 & Database connection & Start backend; inspect Atlas & Connection and persistence & Deployment and dummy record reported & Historical pass \\
+B02 & ML failure & Inspect backend catch blocks & Controlled HTTP 500 & Catch blocks present & Code reviewed \\
+B03 & Invalid ID & Inspect transaction update/delete & Invalid ID 400; unmatched 404 & Validation present & Code reviewed \\
+B04 & Deployment & Check Vercel and Pages workflow & Frontend loads; workflow succeeds & Earlier deployment success reported & Historical pass \\
+\end{tabularx}\caption{Test cases. Code reviewed = static evidence; Not run = pending execution; Code gap = source-level defect.}\end{table}\clearpage
+\subsection*{Test Cases --- 31--36}
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}\begin{tabularx}{\linewidth}{p{9mm}p{28mm}YY Yp{23mm}}\rowcolor{navy}
+\color{white}\bfseries ID & \color{white}\bfseries Scenario / type & \color{white}\bfseries Test steps / data & \color{white}\bfseries Expected result & \color{white}\bfseries Actual / evidence & \color{white}\bfseries Status \\ 
+AU01 & Register & Submit new dummy email and valid password & HTTP 201; hashed password & Not executed & Not run \\
+AU02 & Duplicate registration & Register same email again & HTTP 409 & Not executed & Not run \\
+AU03 & Valid login & Login with registered credentials & HTTP 200; JWT; dashboard & Not executed & Not run \\
+AU04 & Invalid login & Use incorrect password & HTTP 401; no session & Not executed & Not run \\
+AU05 & Unauthorized API & GET /transactions without/with invalid JWT & HTTP 401; no records & Not executed & Not run \\
+AU06 & Logout & Click logout; reopen dashboard URL & Session cleared; login redirect & Not executed & Not run \\
+\end{tabularx}\caption{Test cases. Code reviewed = static evidence; Not run = pending execution; Code gap = source-level defect.}\end{table}\clearpage
+\subsection*{Test Cases --- 37--38}
+\begin{table}[!ht]\centering\small\rowcolors{2}{stripe}{white}\begin{tabularx}{\linewidth}{p{9mm}p{28mm}YY Yp{23mm}}\rowcolor{navy}
+\color{white}\bfseries ID & \color{white}\bfseries Scenario / type & \color{white}\bfseries Test steps / data & \color{white}\bfseries Expected result & \color{white}\bfseries Actual / evidence & \color{white}\bfseries Status \\ 
+AU07 & Account isolation & A adds records; B logs in and lists records & B cannot see A records & Not executed & Not run \\
+AU08 & Cross-account mutation & B attempts PUT/DELETE on A record ID & 404; A record unchanged & Not executed & Not run \\
+\end{tabularx}\caption{Test cases. Code reviewed = static evidence; Not run = pending execution; Code gap = source-level defect.}\end{table}\clearpage
+\end{landscape}
+\chapter{Conclusion}
+\section{Summary of Work}
+SmartExpense evolved from a frontend prototype into a cloud-backed expense tracker with event savings, linked
+checklists, account-based persistence and interpretable spending analytics. The original design and project
+schedule are retained in Chapter 4.
+\section{Key Findings and Limitations}
+The test inventory contains 38 cases: 16 reported pass, 6 historical pass, 1 code gap, 9 not run, 6 code reviewed.
+Earlier evidence does not establish that all tests pass on the current build. Authentication and isolation require live
+verification. The transaction creation endpoint needs positive-amount validation; the frontend also renders some
+transaction values through innerHTML, which warrants output escaping. Forecast accuracy and load performance
+have not been measured.
+\section{Future Work}
+Complete account-isolation regression tests, strengthen server-side input validation and output escaping, add
+password recovery and rate limiting, evaluate forecasting against held-out data, and improve import validation
+and error handling.
+\section*{References}\addcontentsline{toc}{section}{References}
+1. GitHub
+repository:
+https://github.com/Divanshi-G22/ExpenseTracker
+(uploaded
+snapshot a70e9573c97d7ca002d7ce9362b803e7d310872e).
+2. Prototype\_Report.pdf, supplied formatting and project background.
+3. Repository docs/diagrams: original diagrams, Gantt workbook and ExpenseTracker\_Test\_Cases.pdf.
+4. Supplied SmartExpense and Spendsight test reports; historical evidence as recorded therein.
+5. Repository Code/Backend/server.js, Code/Frontend/script.js and Code/ML/main.py.
+\end{document}
