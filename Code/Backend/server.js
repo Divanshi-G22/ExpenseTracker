@@ -1,12 +1,163 @@
-const express = require("express");
+﻿const express = require("express");
 const { connectDB, getDB } = require("./db");
 const { ObjectId } = require("mongodb");
 const cors = require("cors");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 // Create the Express application
 const app = express();
 app.use(cors());
 // Allow the backend to read JSON request data
 app.use(express.json());
+
+// ================= REGISTRATION API =================
+
+app.post("/register", async (req, res) => {
+    try {
+        const { name, email, password } = req.body;
+
+        if (
+            typeof name !== "string" ||
+            !name.trim() ||
+            typeof email !== "string" ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+            typeof password !== "string" ||
+            password.length < 8 ||
+            Buffer.byteLength(password, "utf8") > 72
+        ) {
+            return res.status(400).json({
+                message: "Please provide valid details and a password of at least 8 characters."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const users = getDB().collection("users");
+
+        const existingUser = await users.findOne({
+            email: normalizedEmail
+        });
+
+        if (existingUser) {
+            return res.status(409).json({
+                message: "Email is already registered."
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 12);
+
+        await users.insertOne({
+            name: name.trim(),
+            email: normalizedEmail,
+            password: hashedPassword,
+            createdAt: new Date()
+        });
+
+        res.status(201).json({
+            message: "Account created successfully!"
+        });
+
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({
+                message: "Email is already registered."
+            });
+        }
+
+        console.error("Registration error:", error);
+
+        res.status(500).json({
+            message: "Registration failed."
+        });
+    }
+});
+
+// ================= LOGIN API =================
+
+app.post("/login", async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password ||
+            Buffer.byteLength(password, "utf8") > 72
+        ) {
+            return res.status(400).json({
+                message: "Email and password are required."
+            });
+        }
+
+        const user = await getDB()
+            .collection("users")
+            .findOne({
+                email: email.trim().toLowerCase()
+            });
+
+        if (!user || !(await bcrypt.compare(password, user.password))) {
+            return res.status(401).json({
+                message: "Invalid email or password."
+            });
+        }
+
+        const token = jwt.sign(
+            { userId: user._id.toString() },
+            process.env.JWT_SECRET,
+            { algorithm: "HS256", expiresIn: "1d" }
+        );
+
+        res.status(200).json({
+            message: "Login successful!",
+            token,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email
+            }
+        });
+
+    } catch (error) {
+        console.error("Login error:", error);
+
+        res.status(500).json({
+            message: "Login failed."
+        });
+    }
+});
+
+// ================= AUTHENTICATION MIDDLEWARE =================
+
+function authenticateToken(req, res, next) {
+
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({
+            message: "Please log in first."
+        });
+    }
+
+    const token = authHeader.split(" ")[1];
+
+    try {
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET,
+            { algorithms: ["HS256"] }
+        );
+
+        req.userId = decoded.userId;
+
+        next();
+
+    } catch (error) {
+        return res.status(401).json({
+            message: "Invalid or expired session."
+        });
+    }
+}
 
 // Home route
 app.get("/", (req, res) => {
@@ -14,6 +165,8 @@ app.get("/", (req, res) => {
         message: "Welcome to Spendsight Backend"
     });
 });
+
+app.use(authenticateToken);
 
 // Forward anomaly detection requests to the ML API
 app.post("/detect-anomaly", async (req, res) => {
@@ -44,7 +197,7 @@ app.post("/predict-spend", async (req, res) => {
         // Get all transactions from MongoDB
         const transactions = await getDB()
             .collection("transactions")
-            .find({})
+            .find({ userId: req.userId })
             .toArray();
 
         // Get current date
@@ -138,6 +291,7 @@ app.post("/transactions", async (req, res) => {
 
         // Create transaction object
         const transaction = {
+            userId: req.userId,
             merchant,
             category,
             amount: Number(amount),
@@ -172,7 +326,7 @@ app.get("/transactions", async (req, res) => {
     try {
         const transactions = await getDB()
             .collection("transactions")
-            .find({})
+            .find({ userId: req.userId })
             .sort({ createdAt: -1 })
             .toArray();
 
@@ -217,7 +371,7 @@ app.put("/transactions/:id", async (req, res) => {
         const result = await getDB()
             .collection("transactions")
             .updateOne(
-                { _id: new ObjectId(id) },
+                { _id: new ObjectId(id), userId: req.userId },
                 {
                     $set: {
                         merchant: merchant.trim(),
@@ -261,7 +415,7 @@ app.delete("/transactions/:id", async (req, res) => {
         // Delete the transaction from MongoDB
         const result = await getDB()
             .collection("transactions")
-            .deleteOne({ _id: new ObjectId(id) });
+            .deleteOne({ _id: new ObjectId(id), userId: req.userId });
 
         if (result.deletedCount === 0) {
             return res.status(404).json({
@@ -292,7 +446,7 @@ app.get("/events", async (req, res) => {
     try {
         const events = await getDB()
             .collection("events")
-            .find({})
+            .find({ userId: req.userId })
             .sort({ date: 1 })
             .toArray();
 
@@ -331,6 +485,7 @@ app.post("/events", async (req, res) => {
         }
 
         const event = {
+            userId: req.userId,
             name: name.trim(),
             date,
             budget: Number(budget),
@@ -388,7 +543,7 @@ app.put("/events/:id", async (req, res) => {
         const result = await getDB()
             .collection("events")
             .updateOne(
-                { _id: new ObjectId(id) },
+                { _id: new ObjectId(id), userId: req.userId },
                 {
                     $set: {
                         name: name.trim(),
@@ -433,7 +588,7 @@ app.delete("/events/:id", async (req, res) => {
         const result = await getDB()
             .collection("events")
             .deleteOne({
-                _id: new ObjectId(id)
+                _id: new ObjectId(id), userId: req.userId
             });
 
         if (result.deletedCount === 0) {
@@ -462,7 +617,7 @@ app.delete("/events/:id", async (req, res) => {
 app.get('/notes', async (req, res) => {
   try {
     const db = getDB();
-    const notes = await db.collection('notes').find({}).toArray();
+    const notes = await db.collection('notes').find({ userId: req.userId }).toArray();
 
     res.json({
       message: 'Notes fetched successfully!',
@@ -486,6 +641,7 @@ app.post('/notes', async (req, res) => {
     }
 
     const newNote = {
+      userId: req.userId,
       eventName,
       title,
       items,
@@ -513,7 +669,7 @@ app.put('/notes/:id', async (req, res) => {
     const { eventName, title, items } = req.body;
 
     const result = await getDB().collection('notes').updateOne(
-      { _id: new ObjectId(req.params.id) },
+      { _id: new ObjectId(req.params.id), userId: req.userId },
       { $set: { eventName, title, items, updatedAt: new Date() } }
     );
 
@@ -535,7 +691,7 @@ app.delete('/notes/:id', async (req, res) => {
     }
 
     const result = await getDB().collection('notes').deleteOne({
-      _id: new ObjectId(req.params.id)
+      _id: new ObjectId(req.params.id), userId: req.userId
     });
 
     if (result.deletedCount === 0) {
@@ -559,7 +715,7 @@ app.get("/profile", async (req, res) => {
     try {
         const profile = await getDB()
             .collection("profiles")
-            .findOne({ _id: "default" });
+            .findOne({ _id: req.userId });
 
         res.status(200).json({
             message: "Profile fetched successfully!",
@@ -603,7 +759,7 @@ app.put("/profile", async (req, res) => {
         await getDB()
             .collection("profiles")
             .updateOne(
-                { _id: "default" },
+                { _id: req.userId },
                 { $set: profile },
                 { upsert: true }
             );
@@ -626,7 +782,16 @@ const PORT = process.env.PORT || 5000;
 // Start the backend after connecting to MongoDB
 async function startServer() {
     try {
-        await connectDB();
+       await connectDB();
+
+if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is missing");
+}
+
+await getDB().collection("users").createIndex(
+    { email: 1 },
+    { unique: true }
+);
 
         app.listen(PORT, () => {
             console.log(`Spendsight Backend is running on http://localhost:${PORT}`);

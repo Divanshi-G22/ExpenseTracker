@@ -1,0 +1,66 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <title>Register - SmartExpense</title>
+</head>
+
+<body>
+
+<div class="loginBox">
+
+  <div class="siteIcon">
+    <i class="fa-solid fa-coins"></i>
+  </div>
+
+  <div class="siteName">Smart Expense</div>
+  <div class="dividerLine"></div>
+  <div class="welcome">Create your account</div>
+
+  <form id="registerForm" class="loginForm">
+
+    <div class="credentials">
+
+      <label for="name">Full Name</label>
+      <input type="text" id="name"
+             placeholder="Enter your name" required>
+
+      <label for="email">Email</label>
+      <input type="email" id="email"
+             placeholder="your@mail.com" required>
+
+      <label for="password">Password</label>
+      <input type="password" id="password"
+             placeholder="Create password"
+             minlength="8" required>
+
+      <label for="confirmPassword">Confirm Password</label>
+      <input type="password" id="confirmPassword"
+             placeholder="Confirm password" required>
+
+    </div>
+
+    <button type="submit" class="loginBtn">
+      Create Account
+    </button>
+
+    <p id="message" role="status"></p>
+
+  </form>
+
+  <div class="footerLinks">
+    <a href="index.html">
+      Already have an account? <span>Sign In</span>
+    </a>
+  </div>
+
+</div>
+
+<script src="register.js"></script>
+
+</body>
+</html>

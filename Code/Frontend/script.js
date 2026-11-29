@@ -1,33 +1,82 @@
+
 const loginForm = document.getElementById('loginForm');
 
 if (loginForm) {
-  loginForm.addEventListener('submit', function(e) {
-    e.preventDefault();
+    loginForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
 
-    const email = document.getElementById('Email').value;
-    const password = document.getElementById('password').value;
+        const email = document.getElementById('Email').value.trim();
+        const password = document.getElementById('password').value;
 
-    if (email === '' || password === '') {
-      alert('Please fill in all fields');
-      return;
-    }
+        if (!email || !password) {
+            alert('Please fill in all fields');
+            return;
+        }
 
-    window.location.href = 'dashboard.html';
-  });
+        const button = loginForm.querySelector('.loginBtn');
+
+        button.disabled = true;
+        button.textContent = "Signing in...";
+
+        try {
+            const response = await fetch(
+                "https://expensetracker-backend-42of.onrender.com/login",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ email, password })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.message || "Login failed");
+                return;
+            }
+
+            sessionStorage.setItem("spendsight_token", data.token);
+
+            sessionStorage.setItem(
+                "spendsight_user",
+                JSON.stringify(data.user)
+            );
+
+            window.location.href = "dashboard.html";
+
+        } catch (error) {
+            alert("Unable to connect to the server.");
+            console.error(error);
+
+        } finally {
+            button.disabled = false;
+            button.textContent = "Sign In";
+        }
+    });
 }
+
 
 // ===== Spendsight: app.js =====
 // One shared file for every page. Each block below only runs if that
 // page's key element exists, so this is safe to include everywhere.
 //
-// Shared localStorage keys:
 //   spendsight_txns     -> array of { merchant, category, amount, date, entryType }
 //   spendsight_events   -> array of { name, date, budget, saved }
 //   spendsight_notes    -> array of { eventName, title, items: [{text, done}] }
 //   spendsight_profile  -> { name, email, budget }
 
-document.addEventListener('DOMContentLoaded', () => {
-  seedDefaultsIfEmpty();
+document.addEventListener('DOMContentLoaded', async () => {
+  if (document.getElementById('loginForm')) return;
+
+  if (!sessionStorage.getItem('spendsight_token')) {
+    window.location.href = 'index.html';
+    return;
+  }
+
+  await fetchCurrentProfile();
+  
   syncSidebarUser();
 
   if (document.getElementById('valSpent'))       initDashboard();
@@ -42,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // ---------------------------------------------------------------------
 
 function fmt(n) {
-  return '₹' + parseFloat(n || 0).toLocaleString('en-IN');
+  return 'â‚¹' + parseFloat(n || 0).toLocaleString('en-IN');
 }
 
 function daysLeft(d) {
@@ -59,82 +108,16 @@ const badgeStyle = {
   Gifts: 'background:#7A3A3A18;color:#7A3A3A'
 };
 
-function getTxns()    { return JSON.parse(localStorage.getItem('spendsight_txns')    || '[]'); }
-function saveTxns(v)  { localStorage.setItem('spendsight_txns', JSON.stringify(v)); }
-function getEvents()  { return JSON.parse(localStorage.getItem('spendsight_events')  || '[]'); }
-function saveEvents(v){ localStorage.setItem('spendsight_events', JSON.stringify(v)); }
-function getNotes()   { return JSON.parse(localStorage.getItem('spendsight_notes')   || '[]'); }
-function saveNotes(v) { localStorage.setItem('spendsight_notes', JSON.stringify(v)); }
-function getEventNames() { return getEvents().map(e => e.name); }
 
 function syncSidebarUser() {
-  const profile = JSON.parse(localStorage.getItem('spendsight_profile') || '{}');
+  const profile = currentProfile;
   const nameEl = document.querySelector('.s-uname');
   const emailEl = document.querySelector('.s-uemail');
   if (nameEl && profile.name) nameEl.textContent = profile.name;
   if (emailEl && profile.email) emailEl.textContent = profile.email;
 }
 
-function seedDefaultsIfEmpty() {
-  if (!localStorage.getItem('spendsight_profile')) {
-    localStorage.setItem('spendsight_profile', JSON.stringify({
-      name: 'Divanshi Sharma', email: 'divanshi@mail.com', budget: 45000
-    }));
-  }
-  if (!localStorage.getItem('spendsight_txns')) {
-    localStorage.setItem('spendsight_txns', JSON.stringify([
-      { merchant: 'Swiggy',        category: 'Food',     amount: 642,  date: '05 Sep 2026', entryType: 'Manual' },
-      { merchant: 'Uber',          category: 'Travel',   amount: 289,  date: '05 Sep 2026', entryType: 'Csv' },
-      { merchant: 'Amazon',        category: 'Shopping', amount: 3499, date: '04 Sep 2026', entryType: 'Csv' },
-      { merchant: 'Zomato',        category: 'Food',     amount: 830,  date: '03 Sep 2026', entryType: 'Manual' },
-      { merchant: 'Airtel Postpaid', category: 'Bills',  amount: 799,  date: '02 Sep 2026', entryType: 'Csv' },
-      { merchant: 'BigBasket',     category: 'Food',     amount: 2145, date: '02 Sep 2026', entryType: 'Csv' },
-      { merchant: 'IRCTC',         category: 'Travel',   amount: 1560, date: '01 Sep 2026', entryType: 'Manual' },
-      { merchant: 'Tanishq',       category: 'Gifts',    amount: 8200, date: '31 Aug 2026', entryType: 'Manual' },
-      { merchant: 'Myntra',        category: 'Shopping', amount: 2299, date: '30 Aug 2026', entryType: 'Csv' },
-      { merchant: 'Tata Power',    category: 'Bills',    amount: 1420, date: '29 Aug 2026', entryType: 'Csv' }
-    ]));
-  }
-  if (!localStorage.getItem('spendsight_events')) {
-    localStorage.setItem('spendsight_events', JSON.stringify([
-      { name: 'Diwali Celebration', date: '2026-11-08', budget: 25000, saved: 14200 },
-      { name: "Aarav's Birthday",   date: '2026-09-14', budget: 8000,  saved: 6500 },
-      { name: "Meera's Wedding",    date: '2026-09-22', budget: 40000, saved: 18900 },
-      { name: 'Goa Trip',           date: '2026-12-18', budget: 30000, saved: 7400 },
-      { name: 'Anniversary Dinner', date: '2026-09-18', budget: 5000,  saved: 4800 }
-    ]));
-  }
-  if (!localStorage.getItem('spendsight_notes')) {
-    localStorage.setItem('spendsight_notes', JSON.stringify([
-      { eventName: 'Diwali Celebration', title: 'Diwali Shopping List', items: [
-        { text: 'Order diyas & rangoli colours', done: true },
-        { text: "Sweets from Haldiram's", done: true },
-        { text: 'Gift hampers for neighbours', done: false },
-        { text: 'New curtains', done: false }
-      ]},
-      { eventName: "Meera's Wedding", title: 'Wedding Checklist', items: [
-        { text: 'Tailor fitting for lehenga', done: true },
-        { text: 'Book cab for baraat', done: false },
-        { text: 'Shagun envelopes', done: true },
-        { text: 'Mehendi artist advance', done: false },
-        { text: 'Hotel booking', done: false }
-      ]},
-      { eventName: 'Anniversary Dinner', title: 'Anniversary Ideas', items: [
-        { text: 'Reserve table at Olive', done: true },
-        { text: 'Order flowers', done: false }
-      ]},
-      { eventName: "Aarav's Birthday", title: 'Birthday Prep', items: [
-        { text: 'Book chocolate truffle cake', done: true },
-        { text: 'Balloons & decor', done: false },
-        { text: 'Return gifts for kids', done: false }
-      ]},
-      { eventName: 'Goa Trip', title: 'Goa Trip Plan', items: [
-        { text: 'Compare flight fares', done: false },
-        { text: 'Shortlist beach stays', done: true }
-      ]}
-    ]));
-  }
-}
+
 
 // ---------------------------------------------------------------------
 // Dashboard
@@ -157,7 +140,7 @@ async function initDashboard() {
   let txns = [];
 
   try {
-    const response = await fetch(`${API_URL}/transactions`);
+    const response = await authFetch(`${API_URL}/transactions`);
 
     if (!response.ok) {
       throw new Error("Could not fetch transactions");
@@ -172,9 +155,8 @@ async function initDashboard() {
     return;
   }
 
-  // Events and profile are still stored in localStorage
-  const events = getEvents();
-  const profile = JSON.parse(localStorage.getItem('spendsight_profile') || '{}');
+  const events = await fetchEvents();
+  const profile = currentProfile;
   const budget = parseFloat(profile.budget || 0);
 
   const setCard = (valId, valText, subId, subText) => {
@@ -240,7 +222,7 @@ async function initDashboard() {
   
   // Fetch spending prediction from ML API through Express
   try {
-    const predictionResponse = await fetch(`${API_URL}/predict-spend`, {
+    const predictionResponse = await authFetch(`${API_URL}/predict-spend`, {
       method: 'POST'
     });
 
@@ -266,7 +248,7 @@ async function initDashboard() {
       const predictionLabel = predictionCard.parentElement.querySelector('.sc-label');
 
       if (predictionLabel) {
-        predictionLabel.textContent = `Predicted — ${predictionData.Forecast_Month}`;
+        predictionLabel.textContent = `Predicted â€” ${predictionData.Forecast_Month}`;
       }
 
       // Update forecast method
@@ -346,7 +328,7 @@ async function initDashboard() {
       txns.slice(0, 6).forEach(t => {
         list.innerHTML += `
           <div class="txn-row">
-            <span class="txn-merchant">${t.merchant || '—'}</span>
+            <span class="txn-merchant">${t.merchant || 'â€”'}</span>
             <span class="badge" style="${badgeStyle[t.category] || ''}">
               ${t.category || ''}
             </span>
@@ -407,6 +389,7 @@ async function initDashboard() {
 // ---------------------------------------------------------------------
 
 const API_URL = "https://expensetracker-backend-42of.onrender.com";
+
 // Initialize Transactions page
 function initTransactions() {
   renderTransactions();
@@ -428,7 +411,7 @@ async function renderTransactions() {
   const count = document.getElementById('txnCount');
 
   try {
-    const response = await fetch(`${API_URL}/transactions`);
+    const response = await authFetch(`${API_URL}/transactions`);
 
     if (!response.ok) {
       throw new Error("Could not fetch transactions");
@@ -453,7 +436,7 @@ async function renderTransactions() {
 
       
 row.innerHTML = `
-  <td class="td-merchant">${t.merchant || '—'}</td>
+  <td class="td-merchant">${t.merchant || 'â€”'}</td>
   <td>
     <span class="badge" style="${badgeStyle[t.category] || ''}">
       ${t.category || ''}
@@ -501,7 +484,7 @@ body.appendChild(row);
         if (!category || !category.trim()) return;
 
         const amount = parseFloat(
-          prompt("Amount (₹):", transaction.amount)
+          prompt("Amount (â‚¹):", transaction.amount)
         );
 
         if (!Number.isFinite(amount) || amount <= 0) {
@@ -513,7 +496,7 @@ body.appendChild(row);
         if (!date || !date.trim()) return;
 
         try {
-          const editResponse = await fetch(
+          const editResponse = await authFetch(
             `${API_URL}/transactions/${transactionId}`,
             {
               method: "PUT",
@@ -562,7 +545,7 @@ body.appendChild(row);
         if (!confirmDelete) return;
 
         try {
-          const deleteResponse = await fetch(
+          const deleteResponse = await authFetch(
             `${API_URL}/transactions/${transactionId}`,
             {
               method: "DELETE"
@@ -606,7 +589,7 @@ async function addTransactionFlow() {
 
   if (!category || !category.trim()) return;
 
-  const amount = parseFloat(prompt('Amount (₹):', '0'));
+  const amount = parseFloat(prompt('Amount (â‚¹):', '0'));
 
   if (!Number.isFinite(amount) || amount <= 0) {
     alert("Please enter a valid amount.");
@@ -615,7 +598,7 @@ async function addTransactionFlow() {
 
   // Step 1: Check the expense using the ML anomaly detection API
   try {
-    const anomalyResponse = await fetch(`${API_URL}/detect-anomaly`, {
+    const anomalyResponse = await authFetch(`${API_URL}/detect-anomaly`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -636,10 +619,10 @@ async function addTransactionFlow() {
     // Step 2: Warn the user if the expense looks unusual
     if (anomalyData.Result === "Potential Anomaly") {
       const shouldSave = confirm(
-        `⚠️ Unusual Expense Detected!\n\n` +
+        `âš ï¸ Unusual Expense Detected!\n\n` +
         `Merchant: ${merchant}\n` +
         `Category: ${category}\n` +
-        `Amount: ₹${amount}\n` +
+        `Amount: â‚¹${amount}\n` +
         `Z-Score: ${anomalyData.Z_Score}\n\n` +
         `This expense is unusually high compared to typical ` +
         `${category} expenses.\n\n` +
@@ -671,7 +654,7 @@ async function addTransactionFlow() {
 
   // Step 4: Save the transaction in MongoDB
   try {
-    const response = await fetch(`${API_URL}/transactions`, {
+    const response = await authFetch(`${API_URL}/transactions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -839,7 +822,7 @@ function uploadCsvFlow() {
 
           // Save transaction in MongoDB through Express
           try {
-            const response = await fetch(`${API_URL}/transactions`, {
+            const response = await authFetch(`${API_URL}/transactions`, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json"
@@ -896,14 +879,14 @@ async function initEvents() {
     document.getElementById('addEventBtn')
         .addEventListener('click', addEventFlow);
 
-    await migrateLocalEvents();
+    
     await renderEvents();
 }
 
 
 // Fetch events from MongoDB
 async function fetchEvents() {
-    const response = await fetch(`${API_URL}/events`);
+    const response = await authFetch(`${API_URL}/events`);
 
     if (!response.ok) {
         throw new Error("Could not fetch events");
@@ -914,34 +897,7 @@ async function fetchEvents() {
 }
 
 
-// Migrate existing localStorage events into MongoDB
-async function migrateLocalEvents() {
-    try {
-        const existingEvents = await fetchEvents();
 
-        if (existingEvents.length === 0) {
-            const localEvents = getEvents();
-
-            for (const event of localEvents) {
-                const response = await fetch(`${API_URL}/events`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(event)
-                });
-
-                if (!response.ok) {
-                    throw new Error("Could not migrate existing events");
-                }
-            }
-        }
-
-    } catch (error) {
-        console.error("Event migration error:", error);
-        alert("Could not connect to Events database. Please check your backend.");
-    }
-}
 
 
 // Display events from MongoDB
@@ -1011,7 +967,7 @@ async function renderEvents() {
             const saved = document.createElement('div');
             saved.className = 'ev-card-saved';
             saved.textContent =
-                `${fmt(event.saved)} saved · ${pct}%`;
+                `${fmt(event.saved)} saved Â· ${pct}%`;
 
             // Edit button
             const editBtn = document.createElement('button');
@@ -1067,8 +1023,8 @@ async function addEventFlow() {
         return;
     }
 
-    const budget = Number(prompt('Budget (₹):', '0'));
-    const saved = Number(prompt('Already saved (₹):', '0'));
+    const budget = Number(prompt('Budget (â‚¹):', '0'));
+    const saved = Number(prompt('Already saved (â‚¹):', '0'));
 
     if (
         !Number.isFinite(budget) ||
@@ -1088,7 +1044,7 @@ async function addEventFlow() {
     };
 
     try {
-        const response = await fetch(`${API_URL}/events`, {
+        const response = await authFetch(`${API_URL}/events`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -1126,8 +1082,8 @@ async function editEventFlow(event) {
         return;
     }
 
-    const budget = Number(prompt('Budget (₹):', event.budget));
-    const saved = Number(prompt('Already saved (₹):', event.saved));
+    const budget = Number(prompt('Budget (â‚¹):', event.budget));
+    const saved = Number(prompt('Already saved (â‚¹):', event.saved));
 
     if (
         !Number.isFinite(budget) ||
@@ -1140,7 +1096,7 @@ async function editEventFlow(event) {
     }
 
     try {
-        const response = await fetch(
+        const response = await authFetch(
             `${API_URL}/events/${event._id}`,
             {
                 method: "PUT",
@@ -1179,7 +1135,7 @@ async function deleteEventFlow(id) {
     }
 
     try {
-        const response = await fetch(`${API_URL}/events/${id}`, {
+        const response = await authFetch(`${API_URL}/events/${id}`, {
             method: "DELETE"
         });
 
@@ -1215,8 +1171,7 @@ async function initNotes() {
     addButton.addEventListener('click', addNoteFlow);
   }
 
-  // Migrate existing localStorage notes to MongoDB if needed
-  await migrateLocalNotes();
+  
 
   // Display notes from MongoDB
   await renderNotes();
@@ -1225,7 +1180,7 @@ async function initNotes() {
 
 // Fetch all notes from MongoDB
 async function fetchNotes() {
-  const response = await fetch(`${API_URL}/notes`);
+  const response = await authFetch(`${API_URL}/notes`);
 
   if (!response.ok) {
     throw new Error('Could not fetch notes');
@@ -1236,37 +1191,7 @@ async function fetchNotes() {
 }
 
 
-// Migrate old localStorage notes to MongoDB
-async function migrateLocalNotes() {
-  try {
-    const existingNotes = await fetchNotes();
 
-    // Do not migrate again if MongoDB already has notes
-    if (existingNotes.length > 0) return;
-
-    const oldNotes = getNotes();
-
-    if (!oldNotes || oldNotes.length === 0) return;
-
-    for (const note of oldNotes) {
-      await fetch(`${API_URL}/notes`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          eventName: note.eventName,
-          title: note.title,
-          items: note.items
-        })
-      });
-    }
-
-    console.log('Old notes migrated to MongoDB!');
-  } catch (error) {
-    console.error('Notes migration error:', error);
-  }
-}
 
 
 // Display notes
@@ -1324,7 +1249,7 @@ async function renderNotes() {
           }));
 
           try {
-            await fetch(`${API_URL}/notes/${note._id}`, {
+            await authFetch(`${API_URL}/notes/${note._id}`, {
               method: 'PUT',
               headers: {
                 'Content-Type': 'application/json'
@@ -1368,7 +1293,7 @@ async function renderNotes() {
         ];
 
         try {
-          const response = await fetch(`${API_URL}/notes/${note._id}`, {
+          const response = await authFetch(`${API_URL}/notes/${note._id}`, {
             method: 'PUT',
             headers: {
               'Content-Type': 'application/json'
@@ -1408,7 +1333,7 @@ async function renderNotes() {
         if (newEvent === null || !newEvent.trim()) return;
 
         try {
-          const response = await fetch(`${API_URL}/notes/${note._id}`, {
+          const response = await authFetch(`${API_URL}/notes/${note._id}`, {
             method: 'PUT',
             headers: {
               'Content-Type': 'application/json'
@@ -1437,7 +1362,7 @@ async function renderNotes() {
         if (!confirm('Are you sure you want to delete this note?')) return;
 
         try {
-          const response = await fetch(`${API_URL}/notes/${note._id}`, {
+          const response = await authFetch(`${API_URL}/notes/${note._id}`, {
             method: 'DELETE'
           });
 
@@ -1467,7 +1392,7 @@ async function renderNotes() {
 // Add a new note
 async function addNoteFlow() {
   try {
-    const eventsResponse = await fetch(`${API_URL}/events`);
+    const eventsResponse = await authFetch(`${API_URL}/events`);
 
     if (!eventsResponse.ok) {
    throw new Error('Could not fetch events');
@@ -1500,7 +1425,7 @@ async function addNoteFlow() {
         done: false
       }));
 
-    const response = await fetch(`${API_URL}/notes`, {
+    const response = await authFetch(`${API_URL}/notes`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -1538,61 +1463,18 @@ async function initProfile() {
 
 // Load profile from MongoDB
 async function loadProfileIntoForm() {
-  try {
-    const response = await fetch(`${API_URL}/profile`);
+    await fetchCurrentProfile();
 
-    if (!response.ok) {
-      throw new Error("Could not load profile");
-    }
+    document.getElementById('fName').value =
+        currentProfile.name || '';
 
-    const data = await response.json();
-    let profile = data.profile;
+    document.getElementById('fEmail').value =
+        currentProfile.email || '';
 
-    // If MongoDB has no profile, check old localStorage data
-    if (!profile) {
-      profile = JSON.parse(
-        localStorage.getItem('spendsight_profile') || '{}'
-      );
-
-      // Migrate old profile to MongoDB
-      if (profile.name && profile.email) {
-        const saveResponse = await fetch(`${API_URL}/profile`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(profile)
-        });
-
-        if (!saveResponse.ok) {
-          throw new Error("Could not migrate old profile");
-        }
-      }
-    }
-
-    document.getElementById('fName').value = profile.name || '';
-    document.getElementById('fEmail').value = profile.email || '';
-    document.getElementById('fBudget').value = profile.budget ?? '';
-
-    localStorage.setItem(
-      'spendsight_profile',
-      JSON.stringify(profile)
-    );
+    document.getElementById('fBudget').value =
+        currentProfile.budget ?? 0;
 
     syncSidebarUser();
-
-  } catch (error) {
-    console.error("Profile loading error:", error);
-
-    // Fallback to previously saved localStorage profile
-    const profile = JSON.parse(
-      localStorage.getItem('spendsight_profile') || '{}'
-    );
-
-    document.getElementById('fName').value = profile.name || '';
-    document.getElementById('fEmail').value = profile.email || '';
-    document.getElementById('fBudget').value = profile.budget ?? '';
-  }
 }
 
 
@@ -1615,7 +1497,7 @@ async function saveProfile() {
   }
 
   try {
-    const response = await fetch(`${API_URL}/profile`, {
+    const response = await authFetch(`${API_URL}/profile`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json'
@@ -1629,11 +1511,7 @@ async function saveProfile() {
       throw new Error(data.error || "Could not save profile");
     }
 
-    // Keep localStorage updated for existing dashboard code
-    localStorage.setItem(
-      'spendsight_profile',
-      JSON.stringify(profile)
-    );
+    currentProfile = profile;
 
     syncSidebarUser();
 
@@ -1646,4 +1524,82 @@ async function saveProfile() {
     alert("Could not save profile. Please check the backend.");
   }
 }
+
+
+async function authFetch(url, options = {}) {
+    const token = sessionStorage.getItem("spendsight_token");
+
+    if (!token) {
+        window.location.href = "index.html";
+        throw new Error("Login required");
+    }
+
+    const headers = new Headers(options.headers || {});
+    headers.set("Authorization", `Bearer ${token}`);
+
+    const response = await fetch(url, {
+        ...options,
+        headers
+    });
+
+    if (response.status === 401) {
+        sessionStorage.removeItem("spendsight_token");
+        sessionStorage.removeItem("spendsight_user");
+        window.location.href = "index.html";
+        throw new Error("Session expired");
+    }
+
+    return response;
+}
+
+
+
+
+let currentProfile = {};
+
+async function fetchCurrentProfile() {
+    const user = JSON.parse(
+        sessionStorage.getItem('spendsight_user') || '{}'
+    );
+
+    currentProfile = {
+        name: user.name || '',
+        email: user.email || '',
+        budget: 0
+    };
+
+    try {
+        const response = await authFetch(`${API_URL}/profile`);
+        if (response.ok) {
+            const data = await response.json();
+            if (data.profile) {
+                currentProfile = data.profile;
+            }
+        }
+    } catch (error) {
+        console.error(error);
+    }
+}
+function logout() {
+    sessionStorage.removeItem("spendsight_token");
+    sessionStorage.removeItem("spendsight_user");
+    window.location.replace("index.html");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll('a.s-item[href="index.html"]')
+        .forEach(link => {
+            link.addEventListener("click", event => {
+                event.preventDefault();
+                logout();
+            });
+        });
+});
+
+window.addEventListener("pageshow", () => {
+    if (document.querySelector('a.s-item[href="index.html"]') &&
+        !sessionStorage.getItem("spendsight_token")) {
+        window.location.replace("index.html");
+    }
+});
 
