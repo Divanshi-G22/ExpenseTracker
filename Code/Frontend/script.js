@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 // ---------------------------------------------------------------------
 
 function fmt(n) {
-  return 'â‚¹' + parseFloat(n || 0).toLocaleString('en-IN');
+  return '₹' + parseFloat(n || 0).toLocaleString('en-IN');
 }
 
 function daysLeft(d) {
@@ -248,7 +248,7 @@ async function initDashboard() {
       const predictionLabel = predictionCard.parentElement.querySelector('.sc-label');
 
       if (predictionLabel) {
-        predictionLabel.textContent = `Predicted â€” ${predictionData.Forecast_Month}`;
+        predictionLabel.textContent = `Predicted — ${predictionData.Forecast_Month}`;
       }
 
       // Update forecast method
@@ -328,7 +328,7 @@ async function initDashboard() {
       txns.slice(0, 6).forEach(t => {
         list.innerHTML += `
           <div class="txn-row">
-            <span class="txn-merchant">${t.merchant || 'â€”'}</span>
+            <span class="txn-merchant">${t.merchant || '—'}</span>
             <span class="badge" style="${badgeStyle[t.category] || ''}">
               ${t.category || ''}
             </span>
@@ -436,7 +436,7 @@ async function renderTransactions() {
 
       
 row.innerHTML = `
-  <td class="td-merchant">${t.merchant || 'â€”'}</td>
+  <td class="td-merchant">${t.merchant || '—'}</td>
   <td>
     <span class="badge" style="${badgeStyle[t.category] || ''}">
       ${t.category || ''}
@@ -484,7 +484,7 @@ body.appendChild(row);
         if (!category || !category.trim()) return;
 
         const amount = parseFloat(
-          prompt("Amount (â‚¹):", transaction.amount)
+          prompt("Amount (₹):", transaction.amount)
         );
 
         if (!Number.isFinite(amount) || amount <= 0) {
@@ -589,7 +589,7 @@ async function addTransactionFlow() {
 
   if (!category || !category.trim()) return;
 
-  const amount = parseFloat(prompt('Amount (â‚¹):', '0'));
+  const amount = parseFloat(prompt('Amount (₹):', '0'));
 
   if (!Number.isFinite(amount) || amount <= 0) {
     alert("Please enter a valid amount.");
@@ -619,10 +619,10 @@ async function addTransactionFlow() {
     // Step 2: Warn the user if the expense looks unusual
     if (anomalyData.Result === "Potential Anomaly") {
       const shouldSave = confirm(
-        `âš ï¸ Unusual Expense Detected!\n\n` +
+        `WARNING: Unusual Expense Detected!\n\n` +
         `Merchant: ${merchant}\n` +
         `Category: ${category}\n` +
-        `Amount: â‚¹${amount}\n` +
+        `Amount: ₹${amount}\n` +
         `Z-Score: ${anomalyData.Z_Score}\n\n` +
         `This expense is unusually high compared to typical ` +
         `${category} expenses.\n\n` +
@@ -967,7 +967,7 @@ async function renderEvents() {
             const saved = document.createElement('div');
             saved.className = 'ev-card-saved';
             saved.textContent =
-                `${fmt(event.saved)} saved Â· ${pct}%`;
+                `${fmt(event.saved)} saved · ${pct}%`;
 
             // Edit button
             const editBtn = document.createElement('button');
@@ -1023,8 +1023,8 @@ async function addEventFlow() {
         return;
     }
 
-    const budget = Number(prompt('Budget (â‚¹):', '0'));
-    const saved = Number(prompt('Already saved (â‚¹):', '0'));
+    const budget = Number(prompt('Budget (₹):', '0'));
+    const saved = Number(prompt('Already saved (₹):', '0'));
 
     if (
         !Number.isFinite(budget) ||
@@ -1082,8 +1082,8 @@ async function editEventFlow(event) {
         return;
     }
 
-    const budget = Number(prompt('Budget (â‚¹):', event.budget));
-    const saved = Number(prompt('Already saved (â‚¹):', event.saved));
+    const budget = Number(prompt('Budget (₹):', event.budget));
+    const saved = Number(prompt('Already saved (₹):', event.saved));
 
     if (
         !Number.isFinite(budget) ||
